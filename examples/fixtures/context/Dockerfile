@@ -1,4 +1,4 @@
-FROM python:3.14-alpine
+FROM python:3.15-alpine
 
 RUN addgroup -S app && adduser -S app -G app
 WORKDIR /home/app
