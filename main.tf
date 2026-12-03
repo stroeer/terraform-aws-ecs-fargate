@@ -4,7 +4,7 @@ data "aws_lb" "public" {
 }
 
 locals {
-  ingress_targets = nonsensitive(flatten(
+  ingress_targets = nonsensitive(distinct(flatten(
     [
       for idx, target in var.target_groups : flatten(
         [
@@ -34,7 +34,7 @@ locals {
         ]
       ) if var.create_ingress_security_group
     ]
-  ))
+  )))
 
   additional_sidecars = [for s in var.additional_container_definitions : jsonencode(s)]
 
