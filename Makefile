@@ -1,4 +1,7 @@
-DESCRIBE           := $(shell git fetch --all > /dev/null && git describe --match "v*" --always --tags)
+REPO               := stroeer/terraform-aws-ecs-fargate
+# name of the git remote pointing to $(REPO), whatever it is called locally (override: make release REMOTE=upstream)
+REMOTE             := $(shell git remote -v | grep -iE "[:/]$(REPO)(\.git)? " | head -1 | cut -f1)
+DESCRIBE           := $(if $(REMOTE),$(shell git fetch $(REMOTE) --tags > /dev/null && git describe --match "v*" --always --tags $(REMOTE)/main))
 DESCRIBE_PARTS     := $(subst -, ,$(DESCRIBE))
 # 'v0.2.0'
 VERSION_TAG        := $(word 1,$(DESCRIBE_PARTS))
@@ -69,8 +72,10 @@ check-git-clean:
 
 .PHONY: check-git-branch
 check-git-branch: check-git-clean
-	git fetch --all --tags --prune
+	@test -n "$(REMOTE)" || { echo "Error: no git remote points to github.com/$(REPO)"; exit 1; }
+	git fetch $(REMOTE) --tags --prune
 	git checkout main
+	git merge --ff-only $(REMOTE)/main
 
 .PHONY: check-bump
 check-bump:
@@ -89,8 +94,8 @@ release: check-bump check-git-branch bump
 	git add README.md
 	git commit -vsam "Bump version to $(NEXT_TAG)"
 	git tag -a $(NEXT_TAG) -m "$(NEXT_TAG)"
-	git push origin $(NEXT_TAG)
-	git push
+	git push $(REMOTE) $(NEXT_TAG)
+	git push $(REMOTE) main
 	# create GH release if `gh cli` is installed and authenticated
 	@if ! command -v gh >/dev/null 2>&1 ; then 											\
 		echo "gh CLI is not installed. Please create the release manually on GitHub." ; \
@@ -100,8 +105,8 @@ release: check-bump check-git-branch bump
 		echo "gh CLI is not authenticated. Please run 'gh auth login' or create the release manually on GitHub." ; \
 		exit 0 ; 																		\
 	fi;
-	@gh release create $(NEXT_TAG) --generate-notes
-	@echo "GitHub release created successfully for tag $(NEXT_TAG) at: https://github.com/stroeer/terraform-aws-ecs-fargate/releases/tag/$(NEXT_TAG)"
+	@gh release create $(NEXT_TAG) --repo $(REPO) --generate-notes
+	@echo "GitHub release created successfully for tag $(NEXT_TAG) at: https://github.com/$(REPO)/releases/tag/$(NEXT_TAG)"
 
 .PHONY: update
 update: ## Upgrades Terraform core and providers constraints recursively using https://github.com/minamijoyo/tfupdate
